@@ -1,16 +1,16 @@
-// Single-worker offline Persian ASR using Shenava-Rizeh v1.5 (GPL-3.0-or-later, Reza2kn / dkaraush/tinyasr)
-// Loads same-origin ./ort/ and ./models/ first (works in Iran without VPN), with CDN fallback.
+// Single-worker offline Persian ASR using Shenava-Rizeh v1.5 INT8 (higher accuracy!)
+// GPL-3.0-or-later (Reza2kn / dkaraush/tinyasr). Loads local ./ort/ and ./models/ first (no VPN needed in Iran).
 import { Engine, parseTokens } from './asr.js';
 import { NgramLM } from './lm.js';
 import { fbankAll } from './fbank.js';
 
-const CACHE_NAME = 'kharj-shenava-v1.5';
+const CACHE_NAME = 'kharj-shenava-v1.5-int8';
 const CDN_ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.29.0/dist/';
 const HF_MODEL = 'https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.5-sherpa-onnx/resolve/main/';
 const HF_LM = 'https://huggingface.co/spaces/Reza2kn/Shenava-Rizeh-Live/resolve/main/shenava-web-3gram.bin';
 
 const ASSET_MAP = {
-  offline: { local: './models/encoder.int4.onnx', remote: HF_MODEL + 'encoder.int4.onnx', required: true },
+  offline: { local: './models/encoder.int8.onnx', remote: HF_MODEL + 'encoder.int8.onnx', required: true },
   dec: { local: './models/decoder.onnx', remote: HF_MODEL + 'decoder.onnx', required: true },
   joi: { local: './models/joiner.onnx', remote: HF_MODEL + 'joiner.onnx', required: true },
   tokens: { local: './models/tokens.txt', remote: HF_MODEL + 'tokens.txt', required: true },
@@ -43,7 +43,7 @@ async function loadOrt() {
 
 async function fetchWithProgress(key, url) {
   const r = await fetch(url, { mode: 'cors' });
-  if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const total = Number(r.headers.get('content-length')) || 0;
   if (!r.body) {
     const buf = await r.arrayBuffer();
@@ -84,7 +84,7 @@ async function fetchCached(key, { local, remote, required }) {
   let buf = null;
   try {
     buf = await fetchWithProgress(key, cacheKey);
-  } catch (localErr) {
+  } catch {
     try {
       buf = await fetchWithProgress(key, remote);
     } catch (remoteErr) {
@@ -143,7 +143,6 @@ async function handle(m) {
         joi: await createSession(bufs.joi, false),
       };
 
-      // Transparent WebGPU -> WASM fallback if a kernel fails at runtime on iOS Safari
       let curEnc = sess.offEnc;
       let fellBack = false;
       sess.offEnc = {
@@ -153,7 +152,6 @@ async function handle(m) {
           } catch (e) {
             if (fellBack || backend !== 'webgpu') throw e;
             fellBack = true;
-            post({ type: 'log', msg: 'Encoder runtime fallback to WASM: ' + e.message });
             curEnc = await ort.InferenceSession.create(bufs.offline, {
               graphOptimizationLevel: 'all',
               executionProviders: ['wasm'],

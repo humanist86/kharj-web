@@ -1,160 +1,308 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-palette="luxury" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="خرج" />
-  <meta name="theme-color" content="#0d6e6e" />
-  <title>خرج — ثبت هزینه آیفون</title>
+  <meta name="theme-color" content="#5d3a24" />
+  <title>خرج — مدیریت هزینه‌های شخصی</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <main class="app">
+  <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <div class="logo">خ</div>
+        <div class="logo-mark">خ</div>
         <div>
-          <h1>خرج (نسخه آیفون)</h1>
-          <small id="today-label">تاریخ امروز</small>
+          <h1>خرج</h1>
+          <small id="today-label">امروز</small>
         </div>
       </div>
-      <button id="asr-status" class="pill" type="button" title="وضعیت مدل صوتی شنوا">
-        در حال آماده‌سازی شنوا...
-      </button>
+      <div class="top-actions">
+        <button id="theme-toggle-btn" class="icon-pill" type="button" title="تغییر تم روشن/تاریک">🌙</button>
+        <button id="asr-pill" class="icon-pill" type="button" title="وضعیت صدای فارسی شنوا">
+          <span id="asr-dot" class="asr-dot"></span>
+          <span id="asr-label">شنوا</span>
+        </button>
+      </div>
     </header>
 
-    <section id="progress-wrap" class="progress-wrap">
-      <div class="progress-head">
-        <span>دانلود اولیه مدل فارسی شنوا (فقط بار اول — بعدش آفلاین)</span>
-        <strong id="progress-text">0%</strong>
+    <section id="dl-bar" class="dl-bar">
+      <div class="dl-head">
+        <span>آماده‌سازی مدل فارسی شنوا (دقت بالا · فقط بار اول)</span>
+        <strong id="dl-pct">۰٪</strong>
       </div>
-      <div class="progress-track">
-        <div id="progress-fill" class="progress-fill"></div>
+      <div class="dl-track"><div id="dl-fill" class="dl-fill"></div></div>
+    </section>
+
+    <!-- PENDING BANK SMS BANNER -->
+    <div id="pending-banner" class="pending-banner hidden" role="button" tabindex="0">
+      <div>
+        <strong id="pending-title">پیامک برداشت جدید دارید</strong>
+        <small id="pending-sub">برای انتخاب دسته و توضیح بزنید</small>
+      </div>
+      <span class="pending-cta">تکمیل</span>
+    </div>
+
+    <!-- SCREEN 1: HOME -->
+    <section id="screen-home">
+      <div class="hero-card">
+        <div class="hero-top">
+          <span id="hero-month-title">مجموع خرج این ماه</span>
+          <span id="hero-month-count" class="hero-chip">۰ خرج</span>
+        </div>
+        <div class="hero-amount">
+          <span id="hero-month-sum">۰</span>
+          <span class="unit">تومان</span>
+        </div>
+        <div id="budget-wrap" class="budget-wrap hidden">
+          <div class="budget-head">
+            <span id="budget-label">بودجه ماهانه</span>
+            <strong id="budget-pct">۰٪</strong>
+          </div>
+          <div class="budget-track"><div id="budget-fill" class="budget-fill"></div></div>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <small>خرج امروز</small>
+            <strong id="hero-day-sum">۰ تومان</strong>
+          </div>
+          <div class="hero-stat">
+            <small>خرج امسال</small>
+            <strong id="hero-year-sum">۰ تومان</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2>حساب‌ها (این ماه)</h2>
+        <span id="home-excel-link" style="cursor:pointer;font-weight:700;color:var(--primary)">📊 خروجی اکسل</span>
+      </div>
+      <div id="bank-carousel" class="bank-carousel"></div>
+
+      <div class="section-head">
+        <h2>خرج‌های اخیر</h2>
+        <span id="list-count-lbl">۰ مورد</span>
+      </div>
+      <div class="filter-row">
+        <input id="search-input" class="search-input" type="search" placeholder="جستجو در شرح، دسته یا حساب..." />
+      </div>
+      <div id="cat-filter-chips" class="chips-scroll"></div>
+      <div id="expense-list" class="tx-list"></div>
+    </section>
+
+    <!-- SCREEN 2: REPORTS -->
+    <section id="screen-reports" class="hidden">
+      <div class="seg-control">
+        <button class="seg-btn" data-mode="day" type="button">روزانه</button>
+        <button class="seg-btn active" data-mode="month" type="button">ماهانه</button>
+        <button class="seg-btn" data-mode="year" type="button">سالانه</button>
+      </div>
+
+      <div class="period-nav">
+        <button id="rep-prev" type="button" aria-label="قبلی">‹</button>
+        <strong id="rep-period-label">ماه جاری</strong>
+        <button id="rep-next" type="button" aria-label="بعدی">›</button>
+      </div>
+
+      <div id="insight-grid" class="insight-grid"></div>
+
+      <div class="card">
+        <div class="section-head" style="margin-top:0">
+          <h2>سهم هر گروه هزینه</h2>
+          <button id="rep-excel-btn" class="btn-tonal" type="button" style="padding:6px 11px;font-size:12px">📥 اکسل</button>
+        </div>
+        <div id="donut-container"></div>
+        <div id="cat-bars"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-head" style="margin-top:0">
+          <h2 id="series-title">روند روزانه</h2>
+          <span id="series-sub">تومان</span>
+        </div>
+        <div id="bar-chart" class="bar-chart"></div>
+        <div id="series-list" style="margin-top:12px"></div>
       </div>
     </section>
 
-    <nav class="tabs" role="tablist">
-      <button id="tab-bank" class="tab-btn active" type="button" role="tab">
-        <span>پیامک‌های بانکی</span>
-        <span id="bank-badge" class="badge hidden">0</span>
-      </button>
-      <button id="tab-cash" class="tab-btn" type="button" role="tab">
-        <span>ثبت خرج نقدی</span>
-      </button>
-    </nav>
-
-    <!-- BANK SMS PANEL -->
-    <section id="panel-bank" class="card">
-      <div id="bank-empty" class="empty-box hidden">
-        <div class="emoji">✅</div>
-        <h3>پیامک برداشتِ تکمیل‌نشده‌ای نیست</h3>
-        <p>
-          هر وقت پیامک برداشت بالای ۱۰,۰۰۰ تومان از بانک پاسارگاد بیاید، خودکار در صف ذخیره می‌شود و اینجا نمایش داده می‌شود.
-        </p>
-        <button id="goto-cash-btn" class="btn-primary" type="button">ثبت خرج نقدی جدید</button>
-      </div>
-
-      <div id="bank-flow" class="hidden">
-        <div class="tx-hero">
-          <div class="tx-meta-top">
-            <span id="tx-account">پاسارگاد</span>
-            <span id="tx-step" class="tx-step">۱ از ۱</span>
-          </div>
-          <div class="tx-amount">
-            <span id="tx-amount">0</span>
-            <span class="unit">تومان</span>
-          </div>
-          <div class="tx-meta-bottom">
-            <span id="tx-date">📅 ۱۴۰۵/۱۰/۰۵</span>
-            <span id="tx-time">🕒 ۱۴:۳۰</span>
-          </div>
-        </div>
-
-        <div class="section-label">
-          <span>گروه هزینه را انتخاب کن</span>
-          <small>یا صوتی بگو</small>
-        </div>
-        <div id="bank-cats" class="cat-grid"></div>
-
-        <div class="voice-box">
-          <div class="mic-row">
-            <button id="bank-mic" class="mic-btn" type="button" disabled>
-              <span id="bank-mic-ico">🎙️</span>
-              <span id="bank-mic-label">در حال آماده‌سازی شنوا...</span>
-            </button>
-            <button id="bank-clear-note" class="clear-note-btn" type="button">پاک</button>
-          </div>
-          <input id="bank-note" class="input" type="text" placeholder="توضیح (اختیاری — با میکروفون بگو یا تایپ کن)" autocomplete="off" />
-          <div class="voice-hint" id="bank-voice-hint">بعد از اتمام صحبت، خودش خودکار متوقف می‌شود یا دوباره روی دکمه بزن.</div>
-        </div>
-
-        <div class="actions">
-          <button id="bank-save-btn" class="btn-primary" type="button">ثبت در جدول</button>
-          <div class="btn-row">
-            <button id="bank-not-expense-btn" class="btn-danger" type="button">این خرج نیست</button>
-            <button id="bank-finish-later-btn" class="btn-secondary hidden" type="button">ذخیره همین‌ها و خروج</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- CASH EXPENSE PANEL -->
-    <section id="panel-cash" class="card hidden">
-      <div class="field">
-        <label for="cash-amount">مبلغ خرج نقدی (تومان)</label>
-        <input id="cash-amount" class="input amount-input" type="text" inputmode="numeric" placeholder="مثلاً 150,000" autocomplete="off" />
-        <div class="quick-amounts">
-          <button class="quick-chip" type="button" data-add="50000">+۵۰ هزار</button>
-          <button class="quick-chip" type="button" data-add="100000">+۱۰۰ هزار</button>
-          <button class="quick-chip" type="button" data-add="200000">+۲۰۰ هزار</button>
-          <button class="quick-chip" type="button" data-add="500000">+۵۰۰ هزار</button>
-        </div>
-      </div>
-
-      <div class="field-row">
-        <div class="field">
-          <label for="cash-date">تاریخ شمسی</label>
-          <input id="cash-date" class="input ltr" type="text" placeholder="1405/10/07" />
-        </div>
-        <div class="field">
-          <label for="cash-time">ساعت</label>
-          <input id="cash-time" class="input ltr" type="text" placeholder="14:30" />
-        </div>
-      </div>
-
-      <div class="section-label">
-        <span>گروه هزینه</span>
-        <small>یک مورد را انتخاب کن</small>
-      </div>
-      <div id="cash-cats" class="cat-grid"></div>
-
-      <div class="voice-box">
-        <div class="mic-row">
-          <button id="cash-mic" class="mic-btn" type="button" disabled>
-            <span id="cash-mic-ico">🎙️</span>
-            <span id="cash-mic-label">در حال آماده‌سازی شنوا...</span>
+    <!-- SCREEN 3: SETTINGS & BACKUP -->
+    <section id="screen-settings" class="hidden">
+      <div class="card">
+        <div class="section-head" style="margin-top:0"><h2>تم و ظاهر اپلیکیشن</h2></div>
+        <div class="palette-grid" id="palette-grid">
+          <button class="palette-card" data-pal="luxury" type="button">
+            <div class="palette-dots"><i style="background:#5d3a24"></i><i style="background:#d4a34a"></i></div>
+            <span>لوکس طلایی</span>
           </button>
-          <button id="cash-clear-note" class="clear-note-btn" type="button">پاک</button>
+          <button class="palette-card" data-pal="navy" type="button">
+            <div class="palette-dots"><i style="background:#1e3a5f"></i><i style="background:#f2c96b"></i></div>
+            <span>سرمه‌ای VIP</span>
+          </button>
+          <button class="palette-card" data-pal="emerald" type="button">
+            <div class="palette-dots"><i style="background:#0d6e6e"></i><i style="background:#2dd4bf"></i></div>
+            <span>زمردی مدرن</span>
+          </button>
         </div>
-        <input id="cash-note" class="input" type="text" placeholder="توضیح (اختیاری — با میکروفون بگو یا تایپ کن)" autocomplete="off" />
+        <div class="setting-row">
+          <div>
+            <strong>حالت تاریک (Dark Mode)</strong>
+            <small>تغییر ظاهر بین روشن و تاریک</small>
+          </div>
+          <button id="set-theme-btn" class="btn-tonal" type="button">روشن</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>بودجه ماهانه (تومان)</strong>
+            <small id="set-budget-lbl">تنظیم نشده</small>
+          </div>
+          <button id="set-budget-btn" class="btn-tonal" type="button">تنظیم</button>
+        </div>
       </div>
 
-      <div class="actions">
-        <button id="cash-save-btn" class="btn-primary" type="button">ثبت خرج نقدی در جدول</button>
+      <div class="card">
+        <div class="section-head" style="margin-top:0"><h2>حافظه خود گوشی (بدون iCloud)</h2></div>
+        <div class="setting-row">
+          <div>
+            <strong>ذخیره خودکار در فایل گوشی (Shortcuts)</strong>
+            <small>هر خرج جدید در On My iPhone/Kharj/expenses.jsonl ذخیره می‌شود</small>
+          </div>
+          <button id="set-sync-btn" class="btn-tonal" type="button">خاموش</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>خروجی اکسل کامل (.xlsx)</strong>
+            <small>۵ شیت استاندارد دقیقاً مشابه نسخه اندروید</small>
+          </div>
+          <button id="set-excel-btn" class="btn-tonal" type="button">📊 دانلود اکسل</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>پشتیبان و بازیابی فایل گوشی</strong>
+            <small>فایل expenses.jsonl از On My iPhone</small>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="set-backup-btn" class="btn-tonal" type="button">ذخیره</button>
+            <button id="set-restore-btn" class="btn-tonal" type="button">بازیابی</button>
+            <input id="restore-file-input" type="file" accept=".jsonl,.json,.txt" class="hidden" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head" style="margin-top:0"><h2>تست و عیب‌یابی</h2></div>
+        <div class="setting-row">
+          <div>
+            <strong>تست با پیامک نمونه پاسارگاد</strong>
+            <small>شبیه‌سازی دو پیامک واقعی (یکی بالای ۱۰ هزار و یکی ۳,۹۰۰ تومانی)</small>
+          </div>
+          <button id="set-demo-btn" class="btn-tonal" type="button">اجرای تست</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>مدل صوتی فارسی شنوا (INT8)</strong>
+            <small id="set-asr-detail">در حال بررسی...</small>
+          </div>
+          <button id="set-reload-asr" class="btn-tonal" type="button">بارگذاری مجدد</button>
+        </div>
       </div>
     </section>
+  </div>
 
-    <footer class="footer-tools">
-      <button id="demo-sms-btn" class="link-btn" type="button">تست با پیامک نمونه پاسارگاد</button>
-      <button id="reload-model-btn" class="link-btn" type="button">بارگذاری مجدد شنوا</button>
-    </footer>
-  </main>
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav">
+    <div class="bottom-nav-inner">
+      <button class="nav-btn active" data-nav="home" type="button">
+        <span class="n-ico">🏠</span><span>خانه</span>
+      </button>
+      <button class="nav-btn" data-nav="reports" type="button">
+        <span class="n-ico">📊</span><span>گزارش‌ها</span>
+      </button>
+      <button id="fab-add" class="fab-add" type="button" aria-label="ثبت خرج جدید">+</button>
+      <button class="nav-btn" data-nav="settings" type="button">
+        <span class="n-ico">⚙️</span><span>تنظیمات</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL SHEET: PENDING BANK SMS / ADD CASH / EDIT EXPENSE -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3 id="sheet-title">ثبت خرج جدید</h3>
+        <button id="sheet-close" class="close-btn" type="button">✕</button>
+      </div>
+
+      <!-- Bank transaction hero (shown only for pending bank SMS) -->
+      <div id="sheet-bank-hero" class="hero-card hidden" style="padding:15px;margin-bottom:12px">
+        <div class="hero-top">
+          <span id="sb-account">پاسارگاد</span>
+          <span id="sb-step" class="hero-chip">۱ از ۱</span>
+        </div>
+        <div class="hero-amount" style="font-size:26px;margin:2px 0 6px">
+          <span id="sb-amount">۰</span>
+          <span class="unit">تومان</span>
+        </div>
+        <div style="font-size:12px;opacity:0.9;display:flex;gap:12px">
+          <span id="sb-date">📅 ۱۴۰۵/۱۰/۰۵</span>
+          <span id="sb-time">🕒 ۱۴:۳۰</span>
+        </div>
+      </div>
+
+      <!-- Editable fields (shown for Cash & Edit modes) -->
+      <div id="sheet-form-fields">
+        <div class="field">
+          <label for="f-amount">مبلغ (تومان)</label>
+          <input id="f-amount" class="input big-amt" type="text" inputmode="numeric" placeholder="مثلاً 150,000" autocomplete="off" />
+          <div class="quick-row">
+            <button class="quick-chip" type="button" data-add="50000">+۵۰ هزار</button>
+            <button class="quick-chip" type="button" data-add="100000">+۱۰۰ هزار</button>
+            <button class="quick-chip" type="button" data-add="200000">+۲۰۰ هزار</button>
+            <button class="quick-chip" type="button" data-add="500000">+۵۰۰ هزار</button>
+          </div>
+        </div>
+        <div class="field-2col">
+          <div class="field">
+            <label for="f-date">تاریخ شمسی</label>
+            <input id="f-date" class="input ltr" type="text" placeholder="1405/10/07" />
+          </div>
+          <div class="field">
+            <label for="f-time">ساعت</label>
+            <input id="f-time" class="input ltr" type="text" placeholder="14:30" />
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>گروه هزینه را انتخاب کن</label>
+        <div id="sheet-cats" class="cat-grid"></div>
+      </div>
+
+      <div class="field">
+        <div class="mic-row">
+          <button id="sheet-mic" class="mic-btn" type="button" disabled>
+            <span id="sheet-mic-ico">🎙️</span>
+            <span id="sheet-mic-lbl">در حال آماده‌سازی شنوا...</span>
+          </button>
+          <button id="sheet-clear-note" class="btn-tonal" type="button">پاک</button>
+        </div>
+        <input id="f-note" class="input" type="text" placeholder="توضیح (اختیاری — با میکروفون بگو یا تایپ کن)" autocomplete="off" />
+      </div>
+
+      <button id="sheet-save" class="btn-primary" type="button">ثبت خرج</button>
+      <div id="sheet-extra-actions" class="btn-row hidden">
+        <button id="sheet-not-expense" class="btn-danger" type="button">این خرج نیست</button>
+        <button id="sheet-delete" class="btn-danger hidden" type="button">حذف این خرج</button>
+        <button id="sheet-later" class="btn-tonal hidden" type="button">بقیه‌اش بعداً</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast"></div>
-
   <script type="module" src="./app.js"></script>
 </body>
 </html>

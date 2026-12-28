@@ -1,10 +1,12 @@
-// Offline-first Service Worker for Kharj iPhone Web App
-const SHELL_CACHE = 'kharj-iphone-shell-v3';
+// Offline-first Service Worker for Kharj iPhone Luxury App
+const SHELL_CACHE = 'kharj-iphone-shell-v4';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './store.js',
+  './xlsx-export.js',
   './jalali.js',
   './parser.js',
   './worker.js',
@@ -12,6 +14,9 @@ const SHELL_ASSETS = [
   './fbank.js',
   './lm.js',
   './manifest.json',
+  './fonts/vazir_regular.ttf',
+  './fonts/vazir_medium.ttf',
+  './fonts/vazir_bold.ttf',
 ];
 
 self.addEventListener('install', (event) => {
@@ -38,7 +43,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests for the app shell (never hijack file downloads like .xlsx!)
   if (req.mode === 'navigate' && !url.pathname.endsWith('.xlsx')) {
     event.respondWith(
       caches.match('./index.html').then((cached) =>
@@ -48,7 +52,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Runtime ORT files & shell assets: cache-first, update cache on miss
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;

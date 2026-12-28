@@ -28,7 +28,6 @@ jobs:
           rm -rf _site
           mkdir -p _site/ort _site/models
           cp -r web/* _site/
-          cp Kharj-Template.xlsx _site/Kharj-Template.xlsx
           touch _site/.nojekyll
 
       - name: Bundle onnxruntime-web 1.29.0 runtime
@@ -41,10 +40,10 @@ jobs:
             curl -fsSL --retry 5 -o "_site/ort/$f" "$ORT/$f"
           done
 
-      - name: Bundle Shenava-Rizeh v1.5 Persian ASR models
+      - name: Bundle Shenava-Rizeh v1.5 INT8 Persian ASR models
         run: |
           HF="https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.5-sherpa-onnx/resolve/main"
-          for f in encoder.int4.onnx decoder.onnx joiner.onnx tokens.txt; do
+          for f in encoder.int8.onnx decoder.onnx joiner.onnx tokens.txt; do
             curl -fsSL --retry 5 -o "_site/models/$f" "$HF/$f"
           done
           curl -fsSL --retry 5 -o "_site/models/shenava-web-3gram.bin" \

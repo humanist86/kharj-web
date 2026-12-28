@@ -1,11 +1,11 @@
 {
-  "name": "خرج — ثبت هزینه آیفون",
+  "name": "خرج — مدیریت هزینه‌های شخصی",
   "short_name": "خرج",
-  "description": "ثبت سریع هزینه‌های بانکی و نقدی با صدای فارسی آفلاین (شنوا) و ذخیره در Apple Numbers",
+  "description": "اپلیکیشن لوکس مدیریت هزینه‌های شخصی برای آیفون با صدای فارسی آفلاین (شنوا) و ذخیره روی حافظه گوشی",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f4f7f7",
-  "theme_color": "#0d6e6e",
+  "background_color": "#faf6f1",
+  "theme_color": "#5d3a24",
   "dir": "rtl",
   "lang": "fa"
 }
