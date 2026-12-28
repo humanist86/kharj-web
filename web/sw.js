@@ -1,5 +1,5 @@
 // Offline-first Service Worker for Kharj iPhone Web App
-const SHELL_CACHE = 'kharj-iphone-shell-v1';
+const SHELL_CACHE = 'kharj-iphone-shell-v2';
 const SHELL_ASSETS = [
   './',
   './index.html',
