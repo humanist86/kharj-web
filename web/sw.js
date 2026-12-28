@@ -1,5 +1,5 @@
 // Offline-first Service Worker for Kharj iPhone Web App
-const SHELL_CACHE = 'kharj-iphone-shell-v2';
+const SHELL_CACHE = 'kharj-iphone-shell-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -38,8 +38,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests: serve cached index.html even when opened with ?pending=... offline!
-  if (req.mode === 'navigate') {
+  // Navigation requests for the app shell (never hijack file downloads like .xlsx!)
+  if (req.mode === 'navigate' && !url.pathname.endsWith('.xlsx')) {
     event.respondWith(
       caches.match('./index.html').then((cached) =>
         cached || fetch(req).catch(() => caches.match('./'))
