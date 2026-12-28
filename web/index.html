@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-title" content="خرج" />
   <meta name="theme-color" content="#5d3a24" />
   <title>خرج — مدیریت هزینه‌های شخصی</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png" />
+  <link rel="icon" type="image/png" href="./icons/icon-180.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./style.css" />
 </head>
@@ -77,9 +79,18 @@
         </div>
       </div>
 
+      <!-- 7-Day Mini Sparkline Chart on Home -->
+      <div id="home-mini-chart" class="mini-chart-card"></div>
+
+      <!-- Quick Actions (Import Bank SMS directly inside Full-Screen Home App + Excel) -->
+      <div class="quick-actions-row">
+        <button id="home-import-sms-btn" class="qa-btn" type="button">📥 دریافت پیامک بانکی</button>
+        <button id="home-excel-link" class="qa-btn" type="button">📊 خروجی اکسل (.xlsx)</button>
+      </div>
+
       <div class="section-head">
         <h2>حساب‌ها (این ماه)</h2>
-        <span id="home-excel-link" style="cursor:pointer;font-weight:700;color:var(--primary)">📊 خروجی اکسل</span>
+        <span>بانکی و نقدی</span>
       </div>
       <div id="bank-carousel" class="bank-carousel"></div>
 
@@ -94,7 +105,7 @@
       <div id="expense-list" class="tx-list"></div>
     </section>
 
-    <!-- SCREEN 2: REPORTS -->
+    <!-- SCREEN 2: REPORTS & CHARTS -->
     <section id="screen-reports" class="hidden">
       <div class="seg-control">
         <button class="seg-btn" data-mode="day" type="button">روزانه</button>
@@ -110,27 +121,49 @@
 
       <div id="insight-grid" class="insight-grid"></div>
 
+      <!-- Chart 1: Interactive Pie / Donut Chart -->
       <div class="card">
         <div class="section-head" style="margin-top:0">
-          <h2>سهم هر گروه هزینه</h2>
-          <button id="rep-excel-btn" class="btn-tonal" type="button" style="padding:6px 11px;font-size:12px">📥 اکسل</button>
+          <h2>نمودار دسته‌بندی خرج‌ها</h2>
+          <div class="chart-toggle" id="pie-mode-toggle">
+            <button type="button" class="active" data-pie="donut">حلقه‌ای</button>
+            <button type="button" data-pie="pie">دایره‌ای</button>
+          </div>
         </div>
         <div id="donut-container"></div>
         <div id="cat-bars"></div>
       </div>
 
+      <!-- Chart 2: Interactive Line / Bar Trend Chart -->
       <div class="card">
         <div class="section-head" style="margin-top:0">
-          <h2 id="series-title">روند روزانه</h2>
-          <span id="series-sub">تومان</span>
+          <h2 id="series-title">نمودار روند روزانه</h2>
+          <div class="chart-toggle" id="trend-mode-toggle">
+            <button type="button" class="active" data-trend="line">خطی</button>
+            <button type="button" data-trend="bar">میله‌ای</button>
+          </div>
         </div>
-        <div id="bar-chart" class="bar-chart"></div>
+        <div id="trend-chart-container"></div>
         <div id="series-list" style="margin-top:12px"></div>
+      </div>
+
+      <!-- Chart 3: Bank vs Cash & Account Breakdown -->
+      <div class="card">
+        <div class="section-head" style="margin-top:0">
+          <h2>تفکیک بانکی، نقدی و حساب‌ها</h2>
+          <button id="rep-excel-btn" class="btn-tonal" type="button" style="padding:5px 10px;font-size:11.5px">📥 اکسل</button>
+        </div>
+        <div id="account-chart-container"></div>
       </div>
     </section>
 
     <!-- SCREEN 3: SETTINGS & BACKUP -->
     <section id="screen-settings" class="hidden">
+      <div id="install-pwa-card" class="install-card">
+        <strong>📲 نصب روی صفحه اصلی آیفون (تمام‌صفحه بدون Safari)</strong>
+        در مرورگر Safari، دکمه Share (مربع با فلش بالا <b>⬆️</b>) را بزن ← <b>Add to Home Screen</b> ← <b>Add</b> را بزن تا مثل یک اپلیکیشن واقعی با آیکون طلایی «خرج» روی صفحه اصلی آیفون قرار بگیرد!
+      </div>
+
       <div class="card">
         <div class="section-head" style="margin-top:0"><h2>تم و ظاهر اپلیکیشن</h2></div>
         <div class="palette-grid" id="palette-grid">
@@ -164,11 +197,11 @@
       </div>
 
       <div class="card">
-        <div class="section-head" style="margin-top:0"><h2>حافظه خود گوشی (بدون iCloud)</h2></div>
+        <div class="section-head" style="margin-top:0"><h2>حافظه خود گوشی (On My iPhone)</h2></div>
         <div class="setting-row">
           <div>
-            <strong>ذخیره خودکار در فایل گوشی (Shortcuts)</strong>
-            <small>هر خرج جدید در On My iPhone/Kharj/expenses.jsonl ذخیره می‌شود</small>
+            <strong>ذخیره خودکار با Shortcuts روی گوشی</strong>
+            <small>در پوشه On My iPhone → Kharj (بدون iCloud)</small>
           </div>
           <button id="set-sync-btn" class="btn-tonal" type="button">خاموش</button>
         </div>
@@ -193,11 +226,21 @@
       </div>
 
       <div class="card">
-        <div class="section-head" style="margin-top:0"><h2>تست و عیب‌یابی</h2></div>
+        <div class="section-head" style="margin-top:0"><h2>پیش‌نمایش نمودارها و تست</h2></div>
         <div class="setting-row">
           <div>
-            <strong>تست با پیامک نمونه پاسارگاد</strong>
-            <small>شبیه‌سازی دو پیامک واقعی (یکی بالای ۱۰ هزار و یکی ۳,۹۰۰ تومانی)</small>
+            <strong>داده‌های نمونه برای دیدن نمودارها</strong>
+            <small>افزودن یا حذف ۱۲ خرج تستی در این ماه</small>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="set-seed-demo" class="btn-tonal" type="button">ساخت نمونه</button>
+            <button id="set-clear-demo" class="btn-tonal" type="button">پاک کردن</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>تست پیامک پاسارگاد</strong>
+            <small>شبیه‌سازی پیامک ۲۱۵ هزار تومانی و ۳,۹۰۰ تومانی</small>
           </div>
           <button id="set-demo-btn" class="btn-tonal" type="button">اجرای تست</button>
         </div>
@@ -228,7 +271,7 @@
     </div>
   </nav>
 
-  <!-- MODAL SHEET: PENDING BANK SMS / ADD CASH / EDIT EXPENSE -->
+  <!-- MODAL SHEET: PENDING BANK SMS / ADD EXPENSE / EDIT EXPENSE -->
   <div id="modal-backdrop" class="modal-backdrop hidden">
     <div class="sheet" role="dialog" aria-modal="true">
       <div class="sheet-handle"></div>
@@ -237,7 +280,7 @@
         <button id="sheet-close" class="close-btn" type="button">✕</button>
       </div>
 
-      <!-- Bank transaction hero (shown only for pending bank SMS) -->
+      <!-- Bank transaction hero -->
       <div id="sheet-bank-hero" class="hero-card hidden" style="padding:15px;margin-bottom:12px">
         <div class="hero-top">
           <span id="sb-account">پاسارگاد</span>
@@ -253,7 +296,7 @@
         </div>
       </div>
 
-      <!-- Editable fields (shown for Cash & Edit modes) -->
+      <!-- Editable fields -->
       <div id="sheet-form-fields">
         <div class="field">
           <label for="f-amount">مبلغ (تومان)</label>
@@ -264,6 +307,10 @@
             <button class="quick-chip" type="button" data-add="200000">+۲۰۰ هزار</button>
             <button class="quick-chip" type="button" data-add="500000">+۵۰۰ هزار</button>
           </div>
+        </div>
+        <div class="field">
+          <label>حساب / روش پرداخت</label>
+          <div id="sheet-accounts" class="acc-chips"></div>
         </div>
         <div class="field-2col">
           <div class="field">
@@ -299,6 +346,27 @@
         <button id="sheet-delete" class="btn-danger hidden" type="button">حذف این خرج</button>
         <button id="sheet-later" class="btn-tonal hidden" type="button">بقیه‌اش بعداً</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT BANK SMS (For Full-Screen Home Screen PWA mode!) -->
+  <div id="sms-modal-backdrop" class="modal-backdrop hidden">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3>📥 دریافت پیامک بانکی</h3>
+        <button id="sms-modal-close" class="close-btn" type="button">✕</button>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);margin:0 0 12px;line-height:1.7">
+        می‌توانی فایل <b>pending.txt</b> را از پوشه <b>On My iPhone → Kharj</b> انتخاب کنی، یا متن پیامک بانکی کپی‌شده را اینجا وارد کنی:
+      </p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+        <button id="sms-pick-file-btn" class="btn-tonal" type="button">📁 انتخاب pending.txt</button>
+        <button id="sms-paste-clip-btn" class="btn-tonal" type="button">📋 چسباندن از کلیپ‌بورد</button>
+        <input id="sms-file-input" type="file" accept=".txt,.jsonl" class="hidden" />
+      </div>
+      <textarea id="sms-paste-box" class="input" rows="4" placeholder="یا متن پیامک برداشت بانک را اینجا Paste کن..." style="resize:vertical;margin-bottom:10px"></textarea>
+      <button id="sms-process-btn" class="btn-primary" type="button">استخراج و ثبت پیامک‌ها</button>
     </div>
   </div>
 

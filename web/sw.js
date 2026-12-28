@@ -1,10 +1,11 @@
 // Offline-first Service Worker for Kharj iPhone Luxury App
-const SHELL_CACHE = 'kharj-iphone-shell-v4';
+const SHELL_CACHE = 'kharj-iphone-shell-v5';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './charts.js',
   './store.js',
   './xlsx-export.js',
   './jalali.js',
@@ -14,6 +15,8 @@ const SHELL_ASSETS = [
   './fbank.js',
   './lm.js',
   './manifest.json',
+  './icons/icon-180.png',
+  './icons/icon-512.png',
   './fonts/vazir_regular.ttf',
   './fonts/vazir_medium.ttf',
   './fonts/vazir_bold.ttf',

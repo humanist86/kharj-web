@@ -13,6 +13,7 @@ import {
   createExpense,
   expensesToJsonl,
   formatTomanFa,
+  inPeriod,
   loadBalances,
   loadDismissedKeys,
   loadExpenses,
@@ -32,16 +33,20 @@ import {
   sumPeriod,
   toPersianDigits,
 } from './store.js';
+import {
+  CHART_COLORS,
+  renderAccountBreakdownChart,
+  renderCategoryPieOrDonut,
+  renderSevenDayMiniChart,
+  renderTrendChart,
+} from './charts.js';
 import { generateKharjXlsxBytes } from './xlsx-export.js';
 
 const SHORTCUT_SAVE_NAME = 'Kharj-Save';
+const ACCOUNT_OPTIONS = ['نقدی', 'پاسارگاد (282.7000)', 'پاسارگاد (395.8000)'];
 const SR = 16000;
 const MAX_REC_SEC = 15;
 const SILENCE_STOP_MS = 1600;
-const CAT_COLORS = [
-  '#c8933e', '#5d3a24', '#0d6e6e', '#2563eb', '#dc2626',
-  '#7c3aed', '#16a34a', '#db2777', '#ea580c', '#64748b',
-];
 
 const $ = (s) => document.querySelector(s);
 
@@ -59,8 +64,14 @@ const state = {
   balances: loadBalances(),
   search: '',
   catFilter: 'ALL',
+
+  // Reports & Chart UI state
   reportMode: 'month',
   reportDate: { ...todayInfo.jalali },
+  pieStyle: 'donut',     // 'donut' | 'pie'
+  pieActiveIdx: -1,
+  trendStyle: 'line',    // 'line' | 'bar'
+  trendActiveIdx: -1,
 
   // Pending bank SMS queue
   pending: [],
@@ -71,12 +82,17 @@ const state = {
   sheetMode: null, // 'bank' | 'cash' | 'edit'
   editingId: null,
   selectedCategory: null,
+  selectedAccount: 'نقدی',
 
   // Shenava ASR state
   asrReady: false,
   asrBusy: false,
   recording: false,
 };
+
+// Hide install hint if already running as a full-screen Home Screen app!
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+if (isStandalone) $('#install-pwa-card')?.classList.add('hidden');
 
 // ---------- Theme & Palette ----------
 function applyTheme() {
@@ -161,7 +177,7 @@ function renderPendingBanner() {
 
 function renderHome() {
   const now = nowTehran();
-  $('#today-label').textContent = `امروز ${toPersianDigits(now.day || now.jalali.day)} ${MONTH_NAMES[now.jalali.month - 1]} ${toPersianDigits(now.jalali.year)}`;
+  $('#today-label').textContent = `امروز ${toPersianDigits(now.jalali.day)} ${MONTH_NAMES[now.jalali.month - 1]} ${toPersianDigits(now.jalali.year)}`;
 
   const dayP = periodPrefix(now.jalali, 'day');
   const monthP = periodPrefix(now.jalali, 'month');
@@ -192,6 +208,9 @@ function renderHome() {
     bWrap.classList.add('hidden');
   }
 
+  // 7-day mini chart right on Home!
+  renderSevenDayMiniChart($('#home-mini-chart'), state.expenses, now.jalali);
+
   // Bank cards carousel
   const accs = byAccount(state.expenses, monthP);
   const defaultAccounts = ['پاسارگاد (282.7000)', 'پاسارگاد (395.8000)', 'نقدی'];
@@ -208,7 +227,9 @@ function renderHome() {
     const cls = a.label === 'نقدی' ? 'cash' : i % 2 === 0 ? 'b1' : 'b2';
     div.className = `bank-card ${cls}`;
     const bal = state.balances[a.label];
-    const balHtml = bal ? `<div class="bank-card-sub">آخرین مانده: ${formatTomanFa(Math.round(bal / 10))} تومان</div>` : `<div class="bank-card-sub">${toPersianDigits(a.count)} تراکنش در این ماه</div>`;
+    const balHtml = bal
+      ? `<div class="bank-card-sub">آخرین مانده: ${formatTomanFa(Math.round(bal / 10))} تومان</div>`
+      : `<div class="bank-card-sub">${toPersianDigits(a.count)} تراکنش در این ماه</div>`;
     div.innerHTML = `
       <div class="bank-card-top">
         <span>${a.label === 'نقدی' ? '💵 کیف پول نقدی' : '💳 بانک پاسارگاد'}</span>
@@ -256,9 +277,11 @@ function renderHome() {
     empty.innerHTML = `
       <div class="big-ico">✨</div>
       <h3>هنوز خرجی ثبت نشده</h3>
-      <p>برای ثبت خرج نقدی دکمه <b>+</b> پایین صفحه را بزن، یا از بخش تنظیمات «تست با پیامک نمونه پاسارگاد» را امتحان کن.</p>
+      <p>دکمه <b>+</b> پایین صفحه را بزن، یا اگر می‌خواهی الان همه نمودارهای دایره‌ای و خطی را پر از داده ببینی دکمه زیر را بزن:</p>
+      <button id="empty-seed-btn" class="btn-tonal" type="button">📊 ساخت داده‌های نمونه برای دیدن نمودارها</button>
     `;
     listEl.appendChild(empty);
+    $('#empty-seed-btn').onclick = seedDemoData;
     return;
   }
 
@@ -295,16 +318,30 @@ $('#search-input').addEventListener('input', (e) => {
   renderHome();
 });
 
-// ---------- Render Reports ----------
+// ---------- Render Reports & Interactive Charts ----------
 function renderReports() {
   for (const btn of document.querySelectorAll('.seg-btn')) {
     btn.classList.toggle('active', btn.dataset.mode === state.reportMode);
   }
+  for (const btn of document.querySelectorAll('#pie-mode-toggle button')) {
+    btn.classList.toggle('active', btn.dataset.pie === state.pieStyle);
+  }
+  for (const btn of document.querySelectorAll('#trend-mode-toggle button')) {
+    btn.classList.toggle('active', btn.dataset.trend === state.trendStyle);
+  }
+
   const now = nowTehran();
   const prefix = periodPrefix(state.reportDate, state.reportMode);
   $('#rep-period-label').textContent = periodLabel(state.reportDate, state.reportMode);
 
+  const periodExpenses = inPeriod(state.expenses, prefix);
   const ins = periodInsight(state.expenses, state.reportMode, state.reportDate, now.jalali);
+  const cats = byCategory(state.expenses, prefix);
+  const topCat = cats[0] || null;
+  const len = state.reportMode === 'year' ? 7 : 10;
+  const ser = series(state.expenses, prefix, len);
+  const peakPoint = ser.length ? ser.reduce((a, b) => (b.amount > a.amount ? b : a), ser[0]) : null;
+
   const deltaStr =
     ins.deltaPercent === null
       ? 'دوره قبل خالی'
@@ -314,7 +351,7 @@ function renderReports() {
 
   $('#insight-grid').innerHTML = `
     <div class="insight-tile">
-      <small>مجموع این دوره (${toPersianDigits(ins.count)} خرج)</small>
+      <small>مجموع دوره (${toPersianDigits(ins.count)} خرج)</small>
       <strong>${formatTomanFa(ins.currentTotal)} تومان</strong>
     </div>
     <div class="insight-tile">
@@ -322,128 +359,162 @@ function renderReports() {
       <strong>${deltaStr}</strong>
     </div>
     <div class="insight-tile">
+      <small>پرهزینه‌ترین دسته</small>
+      <strong>${topCat ? `${catMeta(topCat.label).icon} ${topCat.label}` : '—'}</strong>
+    </div>
+    <div class="insight-tile">
+      <small>${ins.projectedMonth ? 'پیش‌بینی آخر ماه' : 'میانگین روزانه'}</small>
+      <strong>${formatTomanFa(ins.projectedMonth ?? ins.dailyAvg)} تومان</strong>
+    </div>
+    <div class="insight-tile">
       <small>میانگین روزانه</small>
       <strong>${formatTomanFa(ins.dailyAvg)} تومان</strong>
     </div>
     <div class="insight-tile">
-      <small>${ins.projectedMonth ? 'پیش‌بینی آخر ماه' : 'مجموع دوره قبل'}</small>
-      <strong>${formatTomanFa(ins.projectedMonth ?? ins.previousTotal)} تومان</strong>
+      <small>${state.reportMode === 'year' ? 'پرهزینه‌ترین ماه' : 'پرهزینه‌ترین روز'}</small>
+      <strong>${peakPoint ? toPersianDigits(peakPoint.label.slice(5)) : '—'}</strong>
     </div>
   `;
 
-  // Category breakdown + SVG Donut
-  const cats = byCategory(state.expenses, prefix);
-  const total = ins.currentTotal;
-  const donutBox = $('#donut-container');
+  // 1. Interactive Pie / Donut Chart + Progress Bars
+  renderCategoryPieOrDonut(
+    $('#donut-container'),
+    cats,
+    ins.currentTotal,
+    state.pieStyle,
+    state.pieActiveIdx,
+    (idx) => { state.pieActiveIdx = idx; renderReports(); }
+  );
+
   const barsBox = $('#cat-bars');
-  donutBox.replaceChildren();
   barsBox.replaceChildren();
-
-  if (cats.length === 0) {
-    donutBox.innerHTML = `<div class="empty-state" style="padding:18px 0"><p>در این بازه خرجی ثبت نشده است.</p></div>`;
-  } else {
-    const r = 48;
-    const circ = 2 * Math.PI * r;
-    let offset = 0;
-    const circles = cats
-      .map((c, i) => {
-        const frac = total > 0 ? c.amount / total : 0;
-        const dash = frac * circ;
-        const el = `<circle cx="64" cy="64" r="${r}" fill="none" stroke="${CAT_COLORS[i % CAT_COLORS.length]}" stroke-width="18" stroke-dasharray="${dash.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
-        offset += dash;
-        return el;
-      })
-      .join('');
-
-    const legend = cats
-      .slice(0, 5)
-      .map((c, i) => {
-        const pct = total > 0 ? Math.round((c.amount * 100) / total) : 0;
-        return `<div class="legend-row"><span class="legend-dot" style="background:${CAT_COLORS[i % CAT_COLORS.length]}"></span><span class="legend-name">${c.label}</span><strong>${toPersianDigits(pct)}٪</strong></div>`;
-      })
-      .join('');
-
-    donutBox.innerHTML = `
-      <div class="donut-wrap">
-        <svg class="donut-svg" viewBox="0 0 128 128">
-          <circle cx="64" cy="64" r="${r}" fill="none" stroke="var(--card-soft)" stroke-width="18"/>
-          ${circles}
-        </svg>
-        <div class="donut-legend">${legend}</div>
+  cats.forEach((c, i) => {
+    const pct = ins.currentTotal > 0 ? Math.round((c.amount * 100) / ins.currentTotal) : 0;
+    const meta = catMeta(c.label);
+    const row = document.createElement('div');
+    row.className = 'cat-bar-row';
+    row.style.cursor = 'pointer';
+    row.onclick = () => { state.pieActiveIdx = state.pieActiveIdx === i ? -1 : i; renderReports(); };
+    row.innerHTML = `
+      <div class="cat-bar-top">
+        <span>${meta.icon} <b>${c.label}</b> <small style="color:var(--muted)">(${toPersianDigits(c.count)})</small></span>
+        <span><b>${formatTomanFa(c.amount)}</b> <small style="color:var(--muted)">تومان · ${toPersianDigits(pct)}٪</small></span>
       </div>
+      <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%;background:${CHART_COLORS[i % CHART_COLORS.length]}"></div></div>
     `;
+    barsBox.appendChild(row);
+  });
 
-    cats.forEach((c, i) => {
-      const pct = total > 0 ? Math.round((c.amount * 100) / total) : 0;
-      const meta = catMeta(c.label);
-      const row = document.createElement('div');
-      row.className = 'cat-bar-row';
-      row.innerHTML = `
-        <div class="cat-bar-top">
-          <span>${meta.icon} <b>${c.label}</b> <small style="color:var(--muted)">(${toPersianDigits(c.count)})</small></span>
-          <span><b>${formatTomanFa(c.amount)}</b> <small style="color:var(--muted)">تومان · ${toPersianDigits(pct)}٪</small></span>
-        </div>
-        <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%;background:${CAT_COLORS[i % CAT_COLORS.length]}"></div></div>
-      `;
-      barsBox.appendChild(row);
-    });
-  }
+  // 2. Interactive Line / Bar Trend Chart
+  const isYearly = state.reportMode === 'year';
+  $('#series-title').textContent = isYearly ? 'نمودار روند ماهانه' : 'نمودار روند روزانه';
+  renderTrendChart(
+    $('#trend-chart-container'),
+    ser,
+    isYearly,
+    state.trendStyle,
+    state.trendActiveIdx,
+    (idx) => { state.trendActiveIdx = idx; renderReports(); }
+  );
 
-  // Daily or Monthly Series Chart
-  const len = state.reportMode === 'year' ? 7 : 10;
-  $('#series-title').textContent = state.reportMode === 'year' ? 'جمع ماهانه' : 'جمع روزانه';
-  const ser = series(state.expenses, prefix, len);
-  const chartEl = $('#bar-chart');
   const listEl = $('#series-list');
-  chartEl.replaceChildren();
   listEl.replaceChildren();
-
-  if (ser.length === 0) {
-    chartEl.innerHTML = `<div style="width:100%;text-align:center;color:var(--muted);font-size:12.5px;align-self:center">داده‌ای برای نمایش نمودار نیست</div>`;
-  } else {
-    const maxV = Math.max(...ser.map((x) => x.amount), 1);
-    for (const item of ser) {
-      const h = Math.max(6, Math.round((item.amount / maxV) * 96));
-      const shortLbl = len === 7 ? MONTH_NAMES[Number(item.label.slice(5, 7)) - 1]?.slice(0, 3) || item.label : toPersianDigits(item.label.slice(8, 10));
-      const col = document.createElement('div');
-      col.className = 'bar-col';
-      col.innerHTML = `<div class="bar-stick" style="height:${h}px"></div><span class="bar-lbl">${shortLbl}</span>`;
-      chartEl.appendChild(col);
-    }
-    for (const item of [...ser].reverse()) {
-      const lbl = len === 7
-        ? `${MONTH_NAMES[Number(item.label.slice(5, 7)) - 1]} ${toPersianDigits(item.label.slice(0, 4))}`
-        : toPersianDigits(item.label);
-      const r = document.createElement('div');
-      r.className = 'setting-row';
-      r.style.padding = '8px 0';
-      r.innerHTML = `<span>${lbl} <small style="color:var(--muted)">(${toPersianDigits(item.count)} خرج)</small></span><strong>${formatTomanFa(item.amount)} تومان</strong>`;
-      listEl.appendChild(r);
-    }
+  for (const item of [...ser].reverse()) {
+    const lbl = isYearly
+      ? `${MONTH_NAMES[Number(item.label.slice(5, 7)) - 1]} ${toPersianDigits(item.label.slice(0, 4))}`
+      : toPersianDigits(item.label);
+    const r = document.createElement('div');
+    r.className = 'setting-row';
+    r.style.padding = '8px 0';
+    r.innerHTML = `<span>${lbl} <small style="color:var(--muted)">(${toPersianDigits(item.count)} خرج)</small></span><strong>${formatTomanFa(item.amount)} تومان</strong>`;
+    listEl.appendChild(r);
   }
+
+  // 3. Bank vs Cash & Account Breakdown Chart
+  const accounts = byAccount(state.expenses, prefix);
+  renderAccountBreakdownChart($('#account-chart-container'), periodExpenses, accounts);
 }
 
 for (const btn of document.querySelectorAll('.seg-btn')) {
-  btn.onclick = () => { state.reportMode = btn.dataset.mode; renderReports(); };
+  btn.onclick = () => { state.reportMode = btn.dataset.mode; state.pieActiveIdx = -1; state.trendActiveIdx = -1; renderReports(); };
+}
+for (const btn of document.querySelectorAll('#pie-mode-toggle button')) {
+  btn.onclick = () => { state.pieStyle = btn.dataset.pie; renderReports(); };
+}
+for (const btn of document.querySelectorAll('#trend-mode-toggle button')) {
+  btn.onclick = () => { state.trendStyle = btn.dataset.trend; renderReports(); };
 }
 $('#rep-prev').onclick = () => {
+  state.pieActiveIdx = -1; state.trendActiveIdx = -1;
   if (state.reportMode === 'day') state.reportDate = shiftDay(state.reportDate, -1);
   else if (state.reportMode === 'month') state.reportDate = shiftMonth(state.reportDate, -1);
   else state.reportDate = { ...state.reportDate, year: state.reportDate.year - 1 };
   renderReports();
 };
 $('#rep-next').onclick = () => {
+  state.pieActiveIdx = -1; state.trendActiveIdx = -1;
   if (state.reportMode === 'day') state.reportDate = shiftDay(state.reportDate, 1);
   else if (state.reportMode === 'month') state.reportDate = shiftMonth(state.reportDate, 1);
   else state.reportDate = { ...state.reportDate, year: state.reportDate.year + 1 };
   renderReports();
 };
 
-// ---------- Settings ----------
+// ---------- Settings & Demo Data ----------
 function renderSettings() {
   applyTheme();
   $('#set-asr-detail').textContent = state.asrReady ? 'شنوا آفلاین (INT8) آماده و فعال ✅' : 'در حال بارگذاری مدل...';
 }
+
+function seedDemoData() {
+  const now = nowTehran();
+  const samples = [
+    { off: 0, cat: 'میوه', amt: 285000, note: 'توت‌فرنگی و موز و سیب', type: 'بانکی', acc: 'پاسارگاد (282.7000)', time: '11:20' },
+    { off: 0, cat: 'رفت‌وآمد', amt: 115000, note: 'اسنپ تا مرکز خرید', type: 'نقدی', acc: 'نقدی', time: '09:45' },
+    { off: -1, cat: 'خوراک', amt: 640000, note: 'خرید هفتگی سوپرمارکت', type: 'بانکی', acc: 'پاسارگاد (282.7000)', time: '18:30' },
+    { off: -1, cat: 'رستوران', amt: 520000, note: 'شام دو نفره', type: 'بانکی', acc: 'پاسارگاد (395.8000)', time: '21:10' },
+    { off: -2, cat: 'درمان', amt: 390000, note: 'داروخانه و ویتامین', type: 'بانکی', acc: 'پاسارگاد (282.7000)', time: '16:05' },
+    { off: -3, cat: 'پوشاک', amt: 1450000, note: 'شال و بلوز', type: 'بانکی', acc: 'پاسارگاد (395.8000)', time: '19:40' },
+    { off: -3, cat: 'میوه', amt: 195000, note: 'سبزی خوردن و لیمو', type: 'نقدی', acc: 'نقدی', time: '10:15' },
+    { off: -4, cat: 'قبض', amt: 310000, note: 'بسته اینترنت و قبض برق', type: 'بانکی', acc: 'پاسارگاد (282.7000)', time: '13:00' },
+    { off: -5, cat: 'خانه', amt: 480000, note: 'شوینده و لوازم آشپزخانه', type: 'بانکی', acc: 'پاسارگاد (282.7000)', time: '17:20' },
+    { off: -6, cat: 'تفریح', amt: 360000, note: 'کافه با دوستان', type: 'نقدی', acc: 'نقدی', time: '18:50' },
+    { off: -6, cat: 'خوراک', amt: 420000, note: 'مرغ و نان سنگک', type: 'بانکی', acc: 'پاسارگاد (282.7000)', time: '12:10' },
+  ];
+  const created = samples.map((s, i) => {
+    const d = shiftDay(now.jalali, s.off);
+    return {
+      ...createExpense({
+        date: formatJalali(d),
+        month: d.month,
+        note: s.note,
+        category: s.cat,
+        amount: s.amt,
+        time: s.time,
+        type: s.type,
+        account: s.acc,
+        txKey: `demo_${i}`,
+      }),
+      isDemo: true,
+    };
+  });
+  const withoutOldDemo = state.expenses.filter((e) => !e.isDemo);
+  state.expenses = [...created, ...withoutOldDemo].sort(compareExpensesDesc);
+  saveExpenses(state.expenses);
+  renderHome();
+  showToast('۱۱ خرج نمونه ساخته شد — الان تب «گزارش‌ها» را ببین! 📊');
+}
+
+function clearDemoData() {
+  const before = state.expenses.length;
+  state.expenses = state.expenses.filter((e) => !e.isDemo);
+  saveExpenses(state.expenses);
+  renderHome();
+  if (state.nav === 'reports') renderReports();
+  showToast(before === state.expenses.length ? 'داده نمونه‌ای وجود نداشت' : 'همه داده‌های نمونه پاک شدند ✅');
+}
+
+$('#set-seed-demo').onclick = seedDemoData;
+$('#set-clear-demo').onclick = clearDemoData;
 
 for (const btn of document.querySelectorAll('.palette-card')) {
   btn.onclick = () => {
@@ -477,6 +548,62 @@ $('#set-sync-btn').onclick = () => {
   savePrefs(state.prefs);
   applyTheme();
   showToast(state.prefs.shortcutSync ? 'همگام‌سازی خودکار با حافظه گوشی روشن شد' : 'همگام‌سازی Shortcuts خاموش شد');
+};
+
+// ---------- Import Bank SMS Modal (for Full-Screen Home Screen PWA mode) ----------
+function openSmsImportModal() {
+  $('#sms-paste-box').value = '';
+  $('#sms-modal-backdrop').classList.remove('hidden');
+}
+function closeSmsImportModal() {
+  $('#sms-modal-backdrop').classList.add('hidden');
+}
+$('#home-import-sms-btn').onclick = openSmsImportModal;
+$('#sms-modal-close').onclick = closeSmsImportModal;
+$('#sms-modal-backdrop').onclick = (e) => { if (e.target === $('#sms-modal-backdrop')) closeSmsImportModal(); };
+
+function ingestRawSmsText(rawText) {
+  const existingKeys = new Set(state.expenses.map((e) => e.txKey).filter(Boolean));
+  const parsed = parsePendingQueue(rawText, nowTehran()).filter(
+    (tx) => !existingKeys.has(tx.key) && !state.dismissed.has(tx.key)
+  );
+  if (parsed.length === 0) {
+    showToast('پیامک برداشت جدیدِ بالای ۱۰ هزار تومان پیدا نشد');
+    return;
+  }
+  closeSmsImportModal();
+  state.pending = parsed;
+  state.pendingIdx = 0;
+  state.batchSaved = [];
+  renderPendingBanner();
+  openBankSheet();
+  showToast(`${toPersianDigits(parsed.length)} پیامک برداشت جدید استخراج شد`);
+}
+
+$('#sms-pick-file-btn').onclick = () => $('#sms-file-input').click();
+$('#sms-file-input').onchange = async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  ingestRawSmsText(await file.text());
+};
+
+$('#sms-paste-clip-btn').onclick = async () => {
+  try {
+    const txt = await navigator.clipboard.readText();
+    if (!txt.trim()) { showToast('کلیپ‌بورد خالی است'); return; }
+    $('#sms-paste-box').value = txt;
+    ingestRawSmsText(txt);
+  } catch {
+    showToast('متن پیامک را داخل کادر زیر Paste کن');
+    $('#sms-paste-box').focus();
+  }
+};
+
+$('#sms-process-btn').onclick = () => {
+  const txt = $('#sms-paste-box').value.trim();
+  if (!txt) { showToast('اول متن پیامک را وارد کن'); return; }
+  ingestRawSmsText(txt);
 };
 
 // ---------- Excel Export (.xlsx) ----------
@@ -547,7 +674,7 @@ $('#restore-file-input').onchange = async (e) => {
   }
 };
 
-// ---------- Bottom Sheet Modal (Bank SMS / Cash / Edit) ----------
+// ---------- Bottom Sheet Modal (Bank SMS / Add / Edit) ----------
 function buildSheetCategories() {
   const grid = $('#sheet-cats');
   grid.replaceChildren();
@@ -559,6 +686,22 @@ function buildSheetCategories() {
     btn.innerHTML = `<span>${cat.icon}</span><span>${cat.name}</span>`;
     btn.onclick = () => selectSheetCategory(cat.name);
     grid.appendChild(btn);
+  }
+}
+
+function buildSheetAccounts() {
+  const box = $('#sheet-accounts');
+  box.replaceChildren();
+  const opts = ACCOUNT_OPTIONS.includes(state.selectedAccount)
+    ? ACCOUNT_OPTIONS
+    : [...ACCOUNT_OPTIONS, state.selectedAccount];
+  for (const acc of opts) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `acc-chip${state.selectedAccount === acc ? ' selected' : ''}`;
+    btn.textContent = acc === 'نقدی' ? '💵 نقدی' : `💳 ${acc}`;
+    btn.onclick = () => { state.selectedAccount = acc; buildSheetAccounts(); };
+    box.appendChild(btn);
   }
 }
 
@@ -574,15 +717,17 @@ function openCashSheet() {
   state.sheetMode = 'cash';
   state.editingId = null;
   state.selectedCategory = null;
-  $('#sheet-title').textContent = 'ثبت خرج نقدی';
+  state.selectedAccount = 'نقدی';
+  $('#sheet-title').textContent = 'ثبت خرج جدید';
   $('#sheet-bank-hero').classList.add('hidden');
   $('#sheet-form-fields').classList.remove('hidden');
   $('#sheet-extra-actions').classList.add('hidden');
-  $('#sheet-save').textContent = 'ثبت خرج نقدی';
+  $('#sheet-save').textContent = 'ثبت خرج';
   $('#f-amount').value = '';
   $('#f-date').value = now.date;
   $('#f-time').value = now.time;
   $('#f-note').value = '';
+  buildSheetAccounts();
   buildSheetCategories();
   $('#modal-backdrop').classList.remove('hidden');
 }
@@ -591,7 +736,8 @@ function openEditSheet(exp) {
   state.sheetMode = 'edit';
   state.editingId = exp.id;
   state.selectedCategory = exp.category;
-  $('#sheet-title').textContent = `ویرایش خرج (${exp.account})`;
+  state.selectedAccount = exp.account || (exp.type === 'نقدی' ? 'نقدی' : 'پاسارگاد (282.7000)');
+  $('#sheet-title').textContent = 'ویرایش خرج';
   $('#sheet-bank-hero').classList.add('hidden');
   $('#sheet-form-fields').classList.remove('hidden');
   $('#sheet-extra-actions').classList.remove('hidden');
@@ -603,6 +749,7 @@ function openEditSheet(exp) {
   $('#f-date').value = exp.date;
   $('#f-time').value = exp.time;
   $('#f-note').value = exp.note || '';
+  buildSheetAccounts();
   buildSheetCategories();
   $('#modal-backdrop').classList.remove('hidden');
 }
@@ -713,6 +860,7 @@ $('#sheet-save').onclick = () => {
   const parsedDate = parseJalaliString($('#f-date').value);
   if (!parsedDate) { showToast('تاریخ شمسی معتبر نیست (مثلاً 1405/10/07)'); return; }
   const timeStr = normalizeDigits($('#f-time').value).trim() || nowTehran().time;
+  const isCash = state.selectedAccount === 'نقدی';
 
   if (state.sheetMode === 'cash') {
     const exp = createExpense({
@@ -722,13 +870,13 @@ $('#sheet-save').onclick = () => {
       category: state.selectedCategory,
       amount,
       time: timeStr,
-      type: 'نقدی',
-      account: 'نقدی',
+      type: isCash ? 'نقدی' : 'بانکی',
+      account: state.selectedAccount,
     });
     state.expenses = [exp, ...state.expenses].sort(compareExpensesDesc);
     saveExpenses(state.expenses);
     closeSheet();
-    showToast('خرج نقدی ثبت شد ✅');
+    showToast('خرج ثبت شد ✅');
     syncToOnMyIphone({ newRows: [exp], updatePending: false });
   } else if (state.sheetMode === 'edit') {
     state.expenses = state.expenses
@@ -741,6 +889,8 @@ $('#sheet-save').onclick = () => {
               month: parsedDate.month,
               time: timeStr,
               category: state.selectedCategory,
+              type: isCash ? 'نقدی' : 'بانکی',
+              account: state.selectedAccount,
               note: $('#f-note').value.trim(),
             }
           : e
@@ -779,7 +929,6 @@ $('#sheet-delete').onclick = () => {
   showToast('خرج حذف شد');
 };
 
-// Demo button
 $('#set-demo-btn').onclick = () => {
   const demo = [
     '282.7000.12345678.1\n-2,150,000\n10/05_14:30\nمانده: 97,882,434',
@@ -816,7 +965,6 @@ function loadUrlIncoming() {
     renderPendingBanner();
     openBankSheet();
   }
-  // Clean URL so refreshing does not re-trigger the same query
   try { window.history.replaceState({}, '', window.location.pathname); } catch {}
 }
 
@@ -966,7 +1114,7 @@ async function startRecording() {
     };
     src.connect(workletNode);
     updateMicUi('recording');
-  } catch (err) {
+  } catch {
     state.recording = false;
     updateMicUi();
     showToast('دسترسی به میکروفون داده نشد');

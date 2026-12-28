@@ -1,11 +1,15 @@
 {
   "name": "خرج — مدیریت هزینه‌های شخصی",
   "short_name": "خرج",
-  "description": "اپلیکیشن لوکس مدیریت هزینه‌های شخصی برای آیفون با صدای فارسی آفلاین (شنوا) و ذخیره روی حافظه گوشی",
+  "description": "اپلیکیشن لوکس مدیریت هزینه‌های شخصی برای آیفون با صدای فارسی آفلاین (شنوا) و نمودارهای کامل",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#faf6f1",
   "theme_color": "#5d3a24",
   "dir": "rtl",
-  "lang": "fa"
+  "lang": "fa",
+  "icons": [
+    { "src": "./icons/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
 }

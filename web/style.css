@@ -901,3 +901,231 @@ html, body {
 .toast.show { transform: translateX(-50%) translateY(0); }
 
 .hidden { display: none !important; }
+
+/* ---------- 7-Day Mini Chart Card (Home) ---------- */
+.mini-chart-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 14px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.mini-chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.mini-chart-head strong { display: block; font-size: 13.5px; }
+.mini-chart-head small { display: block; font-size: 11.5px; color: var(--muted); }
+.mini-pill {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 99px;
+}
+.mini-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  height: 92px;
+  align-items: end;
+}
+.mini-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+  gap: 3px;
+}
+.mini-bar-val { font-size: 9.5px; color: var(--muted); font-weight: 700; min-height: 13px; }
+.mini-bar-track {
+  width: 100%;
+  max-width: 24px;
+  flex: 1;
+  background: var(--card-soft);
+  border-radius: 8px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.mini-bar-fill {
+  width: 100%;
+  background: linear-gradient(180deg, var(--primary), var(--hero-3));
+  border-radius: 8px;
+  transition: height 0.3s ease;
+}
+.mini-bar-col.today .mini-bar-fill {
+  background: linear-gradient(180deg, var(--accent), #e6b450);
+}
+.mini-bar-lbl { font-size: 10px; color: var(--muted); font-weight: 700; }
+.mini-bar-col.today .mini-bar-lbl { color: var(--primary); font-weight: 900; }
+
+/* ---------- Quick Action Bar (Home) ---------- */
+.quick-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.qa-btn {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 15px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.qa-btn:active { transform: scale(0.98); }
+
+/* ---------- Interactive Pie / Donut / Line / Bar Charts ---------- */
+.chart-toggle {
+  display: inline-flex;
+  background: var(--card-soft);
+  padding: 3px;
+  border-radius: 10px;
+  gap: 2px;
+}
+.chart-toggle button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.chart-toggle button.active {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.pie-stage {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 8px;
+}
+.pie-svg { width: 196px; height: 196px; }
+
+.chart-callout {
+  background: var(--card-soft);
+  border-radius: 12px;
+  padding: 8px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  margin-bottom: 10px;
+  gap: 8px;
+}
+.chart-callout.muted { justify-content: center; color: var(--muted); font-size: 11.5px; }
+
+.legend-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+.legend-chip {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 99px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.legend-chip.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.line-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.bar-val {
+  font-size: 9.5px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.bar-col.active .bar-stick {
+  background: linear-gradient(180deg, #f59e0b, #d97706);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+.bar-col.active .bar-lbl { color: var(--primary); font-weight: 900; }
+
+/* ---------- Bank vs Cash Split Bar ---------- */
+.split-bar-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+.split-bar {
+  height: 12px;
+  border-radius: 99px;
+  overflow: hidden;
+  display: flex;
+  background: var(--card-soft);
+}
+.split-seg-bank { background: linear-gradient(90deg, var(--hero-2), var(--accent)); transition: width 0.35s ease; }
+.split-seg-cash { background: linear-gradient(90deg, #0d8a8a, #2dd4bf); transition: width 0.35s ease; }
+
+/* ---------- Account Selector Chips in Modal ---------- */
+.acc-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.acc-chip {
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 7px 11px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.acc-chip.selected {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+/* ---------- Install PWA Guide Card ---------- */
+.install-card {
+  background: linear-gradient(135deg, var(--primary-soft), var(--card));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 14px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+.install-card strong { display: block; font-size: 14px; margin-bottom: 4px; color: var(--primary-text); }
